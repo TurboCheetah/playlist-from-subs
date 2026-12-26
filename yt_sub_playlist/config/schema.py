@@ -196,8 +196,8 @@ class ConfigSchema:
 
         for field, (min_val, max_val) in numeric_fields.items():
             value = config.get(field)
-            if value is not None:
-                if not isinstance(value, int) or value < min_val or value > max_val:
+            if value is not None or field != "max_duration_seconds":
+                if type(value) is not int or value < min_val or value > max_val:
                     raise ValueError(
                         f"Invalid {field}: {value}. "
                         f"Must be an integer between {min_val} and {max_val}"
@@ -231,7 +231,7 @@ class ConfigSchema:
         # Validate date_filter_days (if set)
         days = config.get("date_filter_days")
         if days is not None:
-            if not isinstance(days, int) or days < 1 or days > 365:
+            if type(days) is not int or days < 1 or days > 365:
                 raise ValueError(
                     f"Invalid date_filter_days: {days}. "
                     f"Must be an integer between 1 and 365"

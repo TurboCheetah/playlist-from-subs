@@ -830,7 +830,7 @@ print(ConfigSchema.get_config_summary(config))
 If you hit quota limits:
 1. Wait until midnight Pacific Time for quota reset
 2. Reduce `LOOKBACK_HOURS` to process fewer videos
-3. Use `--limit` flag to restrict processing
+3. Use `--limit` (1–200) to cap matching videos across all subscriptions, newest first. Scanning the selected date window can read more candidates before filtering.
 4. Check quota usage in Google Cloud Console
 
 ---

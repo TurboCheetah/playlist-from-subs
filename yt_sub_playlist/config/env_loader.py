@@ -17,6 +17,8 @@ from typing import Any, Dict, Optional, Set
 
 from dotenv import load_dotenv
 
+from .schema import ConfigSchema
+
 logger = logging.getLogger(__name__)
 
 # Cache configuration
@@ -34,33 +36,35 @@ def load_config_json() -> Dict[str, Any]:
     Returns:
         Dictionary with config values, or empty dict if file doesn't exist
     """
-    if not CONFIG_JSON_PATH.exists():
-        logger.debug("config.json not found, using defaults and environment variables")
-        return {}
-
     try:
         with open(CONFIG_JSON_PATH, 'r', encoding='utf-8') as f:
             json_config = json.load(f)
-        logger.debug(f"Loaded configuration from {CONFIG_JSON_PATH}")
-        return json_config
-    except (json.JSONDecodeError, OSError) as e:
-        logger.warning(f"Failed to load {CONFIG_JSON_PATH}: {e}")
+    except FileNotFoundError:
+        if CONFIG_JSON_PATH.is_symlink():
+            raise
         return {}
+    if not isinstance(json_config, dict):
+        raise ValueError(f"{CONFIG_JSON_PATH} must contain a JSON object")
+    return json_config
 
 
-def load_config() -> Dict[str, Any]:
+def load_config(max_videos: Optional[int] = None) -> Dict[str, Any]:
     """
     Load configuration from multiple sources with precedence:
     1. Environment variables (.env) - highest priority
     2. Configuration file (config.json)
     3. Hardcoded defaults - lowest priority
 
-    Note: CLI arguments override all of these and are handled in __main__.py
+    The explicit CLI limit takes precedence over all three.
     """
     load_dotenv()
 
     # Load config.json preferences
     json_config = load_config_json()
+
+    if max_videos is None:
+        env_limit = os.getenv("MAX_VIDEOS_TO_FETCH")
+        max_videos = int(env_limit) if env_limit else json_config.get("max_videos", ConfigSchema.DEFAULTS["max_videos"])
 
     # Define defaults
     defaults = {
@@ -68,7 +72,6 @@ def load_config() -> Dict[str, Any]:
         "playlist_visibility": "unlisted",
         "min_duration_seconds": 60,
         "lookback_hours": 24,
-        "max_videos": 50,
         "skip_live_content": True,
         "channel_whitelist": None,  # Legacy
         "channel_filter_mode": "none",
@@ -79,12 +82,13 @@ def load_config() -> Dict[str, Any]:
     # Build config with precedence: .env > config.json > defaults
     # Note: playlist_id is only from .env (not in config.json)
     config = {
+        **{key: value for key, value in json_config.items() if key in ConfigSchema.DEFAULTS},
         "playlist_id": os.getenv("PLAYLIST_ID"),
         "playlist_name": os.getenv("PLAYLIST_NAME") or json_config.get("playlist_name", defaults["playlist_name"]),
         "playlist_visibility": os.getenv("PLAYLIST_VISIBILITY") or json_config.get("playlist_visibility", defaults["playlist_visibility"]),
         "min_duration_seconds": int(os.getenv("VIDEO_MIN_DURATION_SECONDS") or json_config.get("min_duration_seconds", defaults["min_duration_seconds"])),
         "lookback_hours": int(os.getenv("LOOKBACK_HOURS") or json_config.get("lookback_hours", defaults["lookback_hours"])),
-        "max_videos": int(os.getenv("MAX_VIDEOS_TO_FETCH") or json_config.get("max_videos", defaults["max_videos"])),
+        "max_videos": max_videos,
         "skip_live_content": _parse_bool(os.getenv("SKIP_LIVE_CONTENT"), json_config.get("skip_live_content", defaults["skip_live_content"])),
         "channel_whitelist": _merge_channel_whitelist(
             os.getenv("CHANNEL_ID_WHITELIST"),
@@ -104,7 +108,7 @@ def load_config() -> Dict[str, Any]:
     # Migrate legacy whitelist to new system if needed
     config = _migrate_legacy_channel_filter(config)
 
-    return config
+    return ConfigSchema.validate_config(config)
 
 
 def _parse_bool(env_value: Optional[str], json_value: Any) -> bool:
@@ -114,9 +118,9 @@ def _parse_bool(env_value: Optional[str], json_value: Any) -> bool:
     """
     if env_value is not None:
         return env_value.lower() in ("true", "1", "yes")
-    if isinstance(json_value, bool):
-        return json_value
-    return False
+    if not isinstance(json_value, bool):
+        raise ValueError("skip_live_content must be a boolean")
+    return json_value
 
 
 def _merge_channel_whitelist(env_whitelist: Optional[str], json_whitelist: Optional[Any]) -> Optional[Set[str]]:
@@ -136,11 +140,7 @@ def _merge_channel_whitelist(env_whitelist: Optional[str], json_whitelist: Optio
         return parse_channel_whitelist(env_whitelist)
 
     # Fall back to config.json
-    if json_whitelist and isinstance(json_whitelist, list):
-        channel_ids = {ch_id for ch_id in json_whitelist if ch_id}
-        return channel_ids if channel_ids else None
-
-    return None
+    return _merge_channel_list(None, json_whitelist)
 
 
 def parse_channel_whitelist(whitelist_str: Optional[str]) -> Optional[Set[str]]:
@@ -182,7 +182,9 @@ def _merge_channel_list(env_list: Optional[str], json_list: Optional[Any]) -> Op
         return parse_channel_whitelist(env_list)
 
     # Fall back to config.json
-    if json_list and isinstance(json_list, list):
+    if json_list is not None:
+        if not isinstance(json_list, list) or not all(isinstance(ch, str) and ch.strip() for ch in json_list):
+            raise ValueError("Channel filters must contain a list of nonempty channel IDs")
         channel_ids = {ch_id for ch_id in json_list if ch_id}
         return channel_ids if channel_ids else None
 

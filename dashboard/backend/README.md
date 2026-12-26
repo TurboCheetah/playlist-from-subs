@@ -9,7 +9,7 @@ A Flask REST API that serves your YouTube playlist data and integrates with your
 ✅ **Live Refresh** - Trigger fresh playlist generation via API  
 ✅ **Multiple Data Sources** - Loads from CSV reports, JSON files, or sample data  
 ✅ **Graceful Fallback** - Works even if CLI tool isn't available  
-✅ **CORS Enabled** - Frontend can connect from any origin during development
+✅ **CORS Enabled** - The local dashboard can connect through localhost or 127.0.0.1
 
 ## Quick Start
 
@@ -54,12 +54,12 @@ Get current playlist data
 ```
 
 ### `POST /api/refresh`
-Refresh playlist by running the CLI tool
+Refresh the playlist by running the CLI tool. Send JSON with an explicit boolean `dry_run`. Only `false` requests a live sync.
 
 **Request Body:**
 ```json
 {
-  "dry_run": false  // optional
+  "dry_run": false
 }
 ```
 
@@ -118,7 +118,7 @@ The backend automatically integrates with your existing CLI tool:
 Flask development server automatically reloads when you change Python files.
 
 ### CORS Support
-Frontend can connect from any origin during development (disabled in production).
+Use `http://localhost:5001` or `http://127.0.0.1:5001` for the dashboard. Write requests must include one of those exact `Origin` values, including requests from command-line clients. This browser protection does not authenticate network clients. Keep the server bound to loopback.
 
 ### Logging
 Detailed logging shows:

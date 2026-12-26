@@ -288,19 +288,17 @@ class PlaylistDashboard {
         const card = document.createElement('div');
         card.className = 'video-card';
         
-        const thumbnailUrl = this.getYouTubeThumbnail(video.video_id);
         const publishDate = this.formatDate(video.published_at);
         const duration = this.formatDuration(video.duration_seconds);
-        const youtubeUrl = `https://www.youtube.com/watch?v=${video.video_id}`;
 
         card.innerHTML = `
             <div class="video-thumbnail">
-                <img src="${thumbnailUrl}" alt="${video.title}" loading="lazy">
+                <img loading="lazy">
                 <div class="video-duration">${duration}</div>
             </div>
             <div class="video-info">
                 <h3 class="video-title">
-                    <a href="${youtubeUrl}" target="_blank" rel="noopener noreferrer">
+                    <a target="_blank" rel="noopener noreferrer">
                         ${this.escapeHtml(video.title)}
                     </a>
                 </h3>
@@ -309,7 +307,7 @@ class PlaylistDashboard {
                     <div class="publish-date">${publishDate}</div>
                 </div>
                 <div class="video-actions">
-                    <a href="${youtubeUrl}" target="_blank" class="watch-button">
+                    <a target="_blank" rel="noopener noreferrer" class="watch-button">
                         ▶️ Watch
                     </a>
                     <span class="video-status ${video.added ? 'added' : 'not-added'}">
@@ -319,6 +317,14 @@ class PlaylistDashboard {
             </div>
         `;
 
+        const image = card.querySelector('img');
+        image.alt = video.title || '';
+        if (typeof video.video_id === 'string' && /^[a-zA-Z0-9_-]{11}$/.test(video.video_id)) {
+            image.src = this.getYouTubeThumbnail(video.video_id);
+            for (const link of card.querySelectorAll('a')) {
+                link.href = `https://www.youtube.com/watch?v=${video.video_id}`;
+            }
+        }
         return card;
     }
 

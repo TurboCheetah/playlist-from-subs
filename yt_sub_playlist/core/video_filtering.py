@@ -326,19 +326,15 @@ class VideoFilter:
         exclude_list = self.config.get("keyword_exclude", [])
         match_type = self.config.get("keyword_match_type", "any")
 
-        if mode in ["include", "both"]:
-            if not include_list:
-                # No include list, pass through
-                pass
-            else:
-                keywords_to_check = [k if case_sensitive else k.lower() for k in include_list]
+        if mode in ["include", "both"] and include_list:
+            keywords_to_check = [k if case_sensitive else k.lower() for k in include_list]
 
-                if match_type == "any":
-                    if not any(keyword in search_text for keyword in keywords_to_check):
-                        return "filtered_include"
-                else:  # match_type == "all"
-                    if not all(keyword in search_text for keyword in keywords_to_check):
-                        return "filtered_include"
+            if match_type == "any":
+                if not any(keyword in search_text for keyword in keywords_to_check):
+                    return "filtered_include"
+            else:  # match_type == "all"
+                if not all(keyword in search_text for keyword in keywords_to_check):
+                    return "filtered_include"
 
         if mode in ["exclude", "both"]:
             if exclude_list:

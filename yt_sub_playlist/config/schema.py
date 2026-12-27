@@ -157,9 +157,7 @@ class ConfigSchema:
             raise ValueError("channel_blocklist must be a list or set of channel IDs")
 
         if allowlist and blocklist:
-            allowlist_set = set(allowlist) if allowlist else set()
-            blocklist_set = set(blocklist) if blocklist else set()
-            conflicts = allowlist_set & blocklist_set
+            conflicts = set(allowlist) & set(blocklist)
 
             if conflicts:
                 raise ValueError(
@@ -245,8 +243,6 @@ class ConfigSchema:
                 )
 
         if start_date_str is not None and end_date_str is not None:
-            start_date = datetime.strptime(start_date_str, "%Y-%m-%d")
-            end_date = datetime.strptime(end_date_str, "%Y-%m-%d")
             if end_date < start_date:
                 raise ValueError(
                     f"date_filter_end ({end_date_str}) cannot be before "

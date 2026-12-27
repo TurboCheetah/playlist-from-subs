@@ -803,7 +803,7 @@ class YouTubeClient:
             results[video_id] = success
 
         successful = sum(results.values())
-        total_attempted = len([v for v in video_ids if v not in skipped_duplicates])
+        total_attempted = len(new_video_ids)
         
         if self.quota_exceeded and len(results) < len(video_ids):
             processed = len(results) - len(skipped_duplicates)

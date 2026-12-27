@@ -146,9 +146,7 @@ class ConfigManager:
                     continue
 
             if "min" in rules and "max" in rules:
-                if not isinstance(value, int):
-                    errors.append(f"{key} must be an integer")
-                elif value < rules["min"] or value > rules["max"]:
+                if value < rules["min"] or value > rules["max"]:
                     errors.append(f"{key} must be between {rules['min']} and {rules['max']}")
 
             if "options" in rules:
@@ -190,9 +188,7 @@ class ConfigManager:
         blocklist = config.get("channel_blocklist")
 
         if allowlist and blocklist:
-            allowlist_set = set(allowlist) if allowlist else set()
-            blocklist_set = set(blocklist) if blocklist else set()
-            conflicts = allowlist_set & blocklist_set
+            conflicts = set(allowlist) & set(blocklist)
             if conflicts:
                 errors.append(f"Channels cannot be in both allowlist and blocklist")
 

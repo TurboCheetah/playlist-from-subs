@@ -14,7 +14,6 @@ class PlaylistDashboard {
     }
 
     setupEventListeners() {
-        // File input handler
         document.getElementById('file-input').addEventListener('change', (e) => {
             const file = e.target.files[0];
             if (file) {
@@ -22,7 +21,6 @@ class PlaylistDashboard {
             }
         });
 
-        // Load sample data button
         document.getElementById('load-sample').addEventListener('click', () => {
             if (this.isBackendMode) {
                 this.loadFromAPI();
@@ -31,7 +29,6 @@ class PlaylistDashboard {
             }
         });
 
-        // Clear playlist button
         document.getElementById('clear-playlist').addEventListener('click', () => {
             this.clearPlaylist();
         });
@@ -41,13 +38,11 @@ class PlaylistDashboard {
         const dropZone = document.getElementById('drop-zone');
         const body = document.body;
 
-        // Prevent default drag behaviors
         ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
             body.addEventListener(eventName, this.preventDefaults, false);
             dropZone.addEventListener(eventName, this.preventDefaults, false);
         });
 
-        // Highlight drop zone when item is dragged over it
         ['dragenter', 'dragover'].forEach(eventName => {
             body.addEventListener(eventName, () => {
                 dropZone.classList.add('drag-over');
@@ -86,7 +81,6 @@ class PlaylistDashboard {
                 this.isBackendMode = true;
                 this.updateUIForBackendMode();
                 console.log('✅ Backend detected - API mode enabled');
-                // Auto-load playlist data from API
                 this.loadFromAPI();
             } else {
                 throw new Error('Backend not responding');
@@ -104,10 +98,8 @@ class PlaylistDashboard {
         loadButton.title = 'Load playlist data from the backend server';
         lucide.createIcons();
         
-        // Add refresh button
         this.addRefreshButton();
         
-        // Update file info text
         const fileInfo = document.querySelector('.file-info');
         if (fileInfo) {
             fileInfo.textContent = 'or drag & drop a JSON file anywhere (backend mode active)';
@@ -119,7 +111,6 @@ class PlaylistDashboard {
         loadButton.textContent = 'Load Sample Data';
         loadButton.title = 'Load static sample data';
         
-        // Update file info text
         const fileInfo = document.querySelector('.file-info');
         if (fileInfo) {
             fileInfo.textContent = 'or drag & drop a JSON file anywhere (static mode)';
@@ -129,7 +120,6 @@ class PlaylistDashboard {
     addRefreshButton() {
         const controls = document.querySelector('.controls');
         
-        // Don't add if already exists
         if (document.getElementById('refresh-playlist')) return;
         
         const refreshButton = document.createElement('button');
@@ -196,7 +186,6 @@ class PlaylistDashboard {
             
             if (result.success) {
                 this.showSuccess(`Playlist refreshed successfully! ${dryRun ? '(Dry run)' : ''}`);
-                // Reload the playlist data
                 setTimeout(() => this.loadFromAPI(), 1000);
             } else {
                 throw new Error(result.error || 'Refresh failed');
@@ -258,7 +247,6 @@ class PlaylistDashboard {
         this.updateStats();
         this.renderVideoGrid();
         
-        // Show playlist container and hide drop zone
         document.getElementById('playlist-container').style.display = 'block';
         document.getElementById('drop-zone').style.display = 'none';
         document.getElementById('playlist-stats').style.display = 'flex';
@@ -391,7 +379,6 @@ class PlaylistDashboard {
         errorText.textContent = message;
         errorElement.style.display = 'flex';
         
-        // Auto-hide error after 5 seconds
         setTimeout(() => {
             this.hideError();
         }, 5000);
@@ -402,15 +389,12 @@ class PlaylistDashboard {
     }
 
     showLoading(message = 'Loading...') {
-        // Show loading in the drop zone or create a loading overlay
         const dropZone = document.getElementById('drop-zone');
         const playlistContainer = document.getElementById('playlist-container');
         
         if (playlistContainer.style.display !== 'none') {
-            // Show loading overlay on playlist
             this.showLoadingOverlay(message);
         } else {
-            // Show loading in drop zone
             dropZone.innerHTML = `
                 <div class="drop-zone-content">
                     <div class="loading-spinner">⏳</div>
@@ -451,7 +435,6 @@ class PlaylistDashboard {
     }
 
     showSuccess(message) {
-        // Create or update success message element
         let successElement = document.getElementById('success-message');
         if (!successElement) {
             successElement = document.createElement('div');
@@ -462,7 +445,6 @@ class PlaylistDashboard {
                 <span id="success-text"></span>
             `;
             
-            // Insert after error message
             const errorMessage = document.getElementById('error-message');
             errorMessage.parentNode.insertBefore(successElement, errorMessage.nextSibling);
         }
@@ -470,14 +452,12 @@ class PlaylistDashboard {
         document.getElementById('success-text').textContent = message;
         successElement.style.display = 'flex';
         
-        // Auto-hide success after 3 seconds
         setTimeout(() => {
             successElement.style.display = 'none';
         }, 3000);
     }
 }
 
-// Initialize the dashboard when the page loads
 document.addEventListener('DOMContentLoaded', () => {
     new PlaylistDashboard();
 });

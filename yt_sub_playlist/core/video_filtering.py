@@ -122,7 +122,6 @@ class VideoFilter:
         min_duration = self.config["min_duration_seconds"]
         max_duration = self.config.get("max_duration_seconds")
 
-        # Get filter mode and lists from config
         filter_mode = self.config.get("channel_filter_mode", "none")
         allowlist = self.config.get("channel_allowlist")
         blocklist = self.config.get("channel_blocklist")
@@ -136,7 +135,6 @@ class VideoFilter:
             if not self._should_include_video(video, filter_mode, allowlist, blocklist, min_duration, max_duration):
                 continue
 
-            # Video passed all filters
             self.stats["passed_filters"] += 1
             filtered.append(video)
 
@@ -177,13 +175,11 @@ class VideoFilter:
         channel_title = video["channel_title"]
         duration = video["duration_seconds"]
 
-        # Check if already processed
         if self.cache.is_processed(video_id):
             logger.debug(f"Skipping already processed: {title}")
             self.stats["already_processed"] += 1
             return False
 
-        # Check duration filters
         if duration < min_duration:
             logger.debug(f"Skipping too short ({duration}s): {title}")
             self.stats["too_short"] += 1
@@ -208,13 +204,11 @@ class VideoFilter:
                 self.stats["in_blocklist"] += 1
                 return False
 
-        # Check date filter
         if not self._check_date_filter(video):
             logger.debug(f"Skipping outside date range: {title}")
             self.stats["outside_date_range"] += 1
             return False
 
-        # Check keyword filter
         keyword_result = self._check_keyword_filter(video)
         if keyword_result == "filtered_include":
             logger.debug(f"Skipping (not in include keywords): {title}")
@@ -225,7 +219,6 @@ class VideoFilter:
             self.stats["keyword_filtered_exclude"] += 1
             return False
 
-        # Check live content filter
         if self.config["skip_live_content"]:
             live_broadcast = video.get("live_broadcast", "none")
             if live_broadcast != "none":
@@ -254,7 +247,6 @@ class VideoFilter:
             # If no published date, allow video through (shouldn't happen with YouTube API)
             return True
 
-        # Parse published date
         try:
             # Handle both RFC 3339 format (with Z) and ISO format
             if published_at_str.endswith('Z'):
@@ -268,13 +260,11 @@ class VideoFilter:
         now = datetime.utcnow()
 
         if date_mode == "lookback":
-            # Use lookback_hours (default behavior)
             lookback_hours = self.config.get("lookback_hours", 24)
             cutoff = now - timedelta(hours=lookback_hours)
             return published_at >= cutoff
 
         elif date_mode == "days":
-            # Use date_filter_days (last N days)
             days = self.config.get("date_filter_days", 7)
             cutoff = now - timedelta(days=days)
             # Set cutoff to start of day
@@ -282,7 +272,6 @@ class VideoFilter:
             return published_at >= cutoff
 
         elif date_mode == "date_range":
-            # Use date_filter_start and date_filter_end
             start_str = self.config.get("date_filter_start")
             end_str = self.config.get("date_filter_end")
 
@@ -321,50 +310,40 @@ class VideoFilter:
         if mode == "none":
             return None
 
-        # Get search fields
         title = video.get("title", "")
         description = video.get("description", "")
         search_description = self.config.get("keyword_search_description", False)
 
-        # Build search text
         search_text = title
         if search_description and description:
             search_text = f"{title} {description}"
 
-        # Handle case sensitivity
         case_sensitive = self.config.get("keyword_case_sensitive", False)
         if not case_sensitive:
             search_text = search_text.lower()
 
-        # Get keyword lists
         include_list = self.config.get("keyword_include", [])
         exclude_list = self.config.get("keyword_exclude", [])
         match_type = self.config.get("keyword_match_type", "any")
 
-        # Check include filter
         if mode in ["include", "both"]:
             if not include_list:
                 # No include list, pass through
                 pass
             else:
-                # Check if any/all keywords match
                 keywords_to_check = [k if case_sensitive else k.lower() for k in include_list]
 
                 if match_type == "any":
-                    # At least one keyword must match
                     if not any(keyword in search_text for keyword in keywords_to_check):
                         return "filtered_include"
                 else:  # match_type == "all"
-                    # All keywords must match
                     if not all(keyword in search_text for keyword in keywords_to_check):
                         return "filtered_include"
 
-        # Check exclude filter
         if mode in ["exclude", "both"]:
             if exclude_list:
                 keywords_to_check = [k if case_sensitive else k.lower() for k in exclude_list]
 
-                # If any exclude keyword matches, filter out
                 if any(keyword in search_text for keyword in keywords_to_check):
                     return "filtered_exclude"
 
@@ -383,19 +362,16 @@ class VideoFilter:
         logger.info(f"  Total videos: {self.stats['total']}")
         logger.info(f"  Already processed: {self.stats['already_processed']}")
 
-        # Duration filtering stats
         if max_duration:
             logger.info(f"  Too short (<{min_duration}s): {self.stats['too_short']}")
             logger.info(f"  Too long (>{max_duration}s): {self.stats['too_long']}")
         else:
             logger.info(f"  Too short (<{min_duration}s): {self.stats['too_short']}")
 
-        # Date filtering stats
         if self.stats['outside_date_range'] > 0:
             date_mode = self.config.get("date_filter_mode", "lookback")
             logger.info(f"  Outside date range ({date_mode} mode): {self.stats['outside_date_range']}")
 
-        # Keyword filtering stats
         if self.stats['keyword_filtered_include'] > 0:
             logger.info(f"  Keyword filtered (include): {self.stats['keyword_filtered_include']}")
         if self.stats['keyword_filtered_exclude'] > 0:

@@ -76,11 +76,9 @@ def main():
     parser = create_argument_parser()
     args = parser.parse_args()
 
-    # Setup logging
     setup_logging(verbose=args.verbose)
 
     try:
-        # Load configuration
         config = load_config(max_videos=args.limit)
 
         logger.info(
@@ -90,10 +88,8 @@ def main():
             f"Config: {config['date_filter_mode']} date filter, {config['min_duration_seconds']}s min duration"
         )
 
-        # Initialize playlist manager
         manager = PlaylistManager(config)
 
-        # Log cache stats
         cache_stats = manager.get_cache_stats()
         logger.info(
             f"Cache: {cache_stats['total_processed']} videos processed, "
@@ -111,7 +107,6 @@ def main():
             dry_run=args.dry_run,
         )
 
-        # Fetch recent subscription videos and sync to playlist
         published_after = get_published_after_timestamp(config["lookback_hours"], config)
         
         video_results = manager.sync_subscription_videos_to_playlist(
@@ -121,11 +116,9 @@ def main():
             dry_run=args.dry_run
         )
 
-        # Generate report if requested
         if args.report:
             manager.write_report(video_results, args.report)
 
-        # Summary
         successful = sum(1 for v in video_results if v.get('added', False))
         total = len(video_results)
 

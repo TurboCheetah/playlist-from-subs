@@ -6,16 +6,13 @@
 
 set -euo pipefail
 
-# Get the directory containing this script
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$(dirname "$SCRIPT_DIR")")"
 
-# Change to project directory
 cd "$PROJECT_DIR"
 
 echo "Running YouTube API quota usage simulator..."
 echo "This estimates quota costs based on typical usage patterns."
 echo ""
 
-# Run the quota simulator from the scripts directory
 uv run python yt_sub_playlist/scripts/quota_simulator.py

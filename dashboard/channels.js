@@ -4,14 +4,12 @@
  * Provides UI for managing channel allowlist/blocklist filtering.
  */
 
-// State management
 let allChannels = [];
 let filteredChannels = [];
 let selectedChannelIds = new Set();
 let currentMode = 'none';
 let searchQuery = '';
 
-// DOM elements
 const elements = {
     modeCards: null,
     searchSection: null,
@@ -27,14 +25,12 @@ const elements = {
     statusMessage: null
 };
 
-// API endpoints
 const API_BASE = 'http://localhost:5001/api';
 
 /**
  * Initialize the application
  */
 async function init() {
-    // Cache DOM elements
     elements.searchSection = document.getElementById('searchSection');
     elements.searchInput = document.getElementById('searchInput');
     elements.channelsSection = document.getElementById('channelsSection');
@@ -47,16 +43,12 @@ async function init() {
     elements.cancelBtn = document.getElementById('cancelBtn');
     elements.statusMessage = document.getElementById('statusMessage');
 
-    // Set up event listeners
     setupEventListeners();
 
-    // Load current configuration
     await loadFilterConfig();
 
-    // Load channels
     await loadChannels();
 
-    // Update UI based on mode
     updateUIForMode();
 }
 
@@ -64,19 +56,15 @@ async function init() {
  * Set up event listeners
  */
 function setupEventListeners() {
-    // Mode selection
     document.querySelectorAll('input[name="filterMode"]').forEach(radio => {
         radio.addEventListener('change', handleModeChange);
     });
 
-    // Search
     elements.searchInput.addEventListener('input', handleSearchInput);
 
-    // Bulk actions
     elements.selectAllBtn.addEventListener('click', selectAllChannels);
     elements.deselectAllBtn.addEventListener('click', deselectAllChannels);
 
-    // Save/Cancel
     elements.saveBtn.addEventListener('click', saveConfiguration);
     elements.cancelBtn.addEventListener('click', () => {
         window.location.href = 'config.html';
@@ -94,14 +82,12 @@ async function loadFilterConfig() {
         if (data.success) {
             currentMode = data.filter_mode;
 
-            // Update selected channels based on current mode
             if (currentMode === 'allowlist' && data.allowlist.channel_ids) {
                 selectedChannelIds = new Set(data.allowlist.channel_ids);
             } else if (currentMode === 'blocklist' && data.blocklist.channel_ids) {
                 selectedChannelIds = new Set(data.blocklist.channel_ids);
             }
 
-            // Set the active radio button
             const radio = document.querySelector(`input[name="filterMode"][value="${currentMode}"]`);
             if (radio) {
                 radio.checked = true;
@@ -157,7 +143,6 @@ async function loadChannels() {
 function handleModeChange(event) {
     const newMode = event.target.value;
 
-    // If there are selected channels and we're switching modes, confirm with user
     if (selectedChannelIds.size > 0 && newMode !== currentMode) {
         const proceed = confirm(
             `You have ${selectedChannelIds.size} selected channel(s). ` +
@@ -165,7 +150,6 @@ function handleModeChange(event) {
         );
 
         if (!proceed) {
-            // Revert to previous mode
             const previousRadio = document.querySelector(`input[name="filterMode"][value="${currentMode}"]`);
             if (previousRadio) {
                 previousRadio.checked = true;
@@ -173,7 +157,6 @@ function handleModeChange(event) {
             return;
         }
 
-        // Clear selection when switching modes
         selectedChannelIds.clear();
     }
 
@@ -202,15 +185,12 @@ function updateModeCardStyles() {
  */
 function updateUIForMode() {
     if (currentMode === 'none') {
-        // Hide channel selection for "none" mode
         elements.searchSection.style.display = 'none';
         elements.channelsSection.style.display = 'none';
     } else {
-        // Show channel selection for allowlist/blocklist
         elements.searchSection.style.display = 'block';
         elements.channelsSection.style.display = 'block';
 
-        // Update title and info based on mode
         if (currentMode === 'allowlist') {
             elements.channelListTitle.textContent = 'Select Channels to Include';
             elements.filterInfo.innerHTML = '<strong>Allowlist Mode:</strong> Only videos from selected channels will be included in the playlist.';
@@ -323,7 +303,6 @@ function deselectAllChannels() {
  * Save configuration to API
  */
 async function saveConfiguration() {
-    // Prepare data based on mode
     const allowlist = currentMode === 'allowlist' ? Array.from(selectedChannelIds) : [];
     const blocklist = currentMode === 'blocklist' ? Array.from(selectedChannelIds) : [];
 
@@ -409,7 +388,6 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
-// Initialize when DOM is ready
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
 } else {

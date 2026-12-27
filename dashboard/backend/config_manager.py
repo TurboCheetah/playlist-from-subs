@@ -14,7 +14,6 @@ from typing import Any, Dict, Optional
 
 logger = logging.getLogger(__name__)
 
-# Default configuration file location
 CONFIG_FILE = Path(__file__).parent.parent.parent / "config.json"
 
 
@@ -26,7 +25,6 @@ class ConfigManager:
     Provides validation and default values.
     """
 
-    # Default user preferences
     DEFAULT_CONFIG = {
         "playlist_name": "Auto Playlist from Subscriptions",
         "playlist_visibility": "unlisted",
@@ -40,7 +38,6 @@ class ConfigManager:
         "channel_blocklist": None
     }
 
-    # Validation ranges
     VALIDATION_RULES = {
         "min_duration_seconds": {"min": 0, "max": 86400, "type": int},
         "lookback_hours": {"min": 1, "max": 168, "type": int},
@@ -77,7 +74,6 @@ class ConfigManager:
             with open(self.config_file, 'r', encoding='utf-8') as f:
                 config = json.load(f)
 
-            # Merge with defaults for any missing keys
             merged_config = self.DEFAULT_CONFIG.copy()
             merged_config.update(config)
 
@@ -103,13 +99,11 @@ class ConfigManager:
             True if save successful, False otherwise
         """
         try:
-            # Validate before saving
             validation_result = self.validate_config(config)
             if not validation_result["valid"]:
                 logger.error(f"Config validation failed: {validation_result['errors']}")
                 return False
 
-            # Create backup of existing config
             if self.config_file.exists():
                 backup_path = self.config_file.with_suffix('.json.bak')
                 with open(self.config_file, 'r') as f:
@@ -117,7 +111,6 @@ class ConfigManager:
                 with open(backup_path, 'w') as f:
                     f.write(backup_data)
 
-            # Save new config
             with open(self.config_file, 'w', encoding='utf-8') as f:
                 json.dump(config, f, indent=2, ensure_ascii=False)
 
@@ -152,14 +145,12 @@ class ConfigManager:
                     errors.append(f"{key} must be {rules['type'].__name__}, got {type(value).__name__}")
                     continue
 
-            # Range validation for integers
             if "min" in rules and "max" in rules:
                 if not isinstance(value, int):
                     errors.append(f"{key} must be an integer")
                 elif value < rules["min"] or value > rules["max"]:
                     errors.append(f"{key} must be between {rules['min']} and {rules['max']}")
 
-            # Options validation
             if "options" in rules:
                 if value not in rules["options"]:
                     errors.append(f"{key} must be one of: {', '.join(rules['options'])}")
@@ -194,13 +185,11 @@ class ConfigManager:
                     if not all(isinstance(ch, str) for ch in blocklist):
                         errors.append("channel_blocklist must contain only strings")
 
-        # Validate channel filter mode consistency
         mode = config.get("channel_filter_mode", "none")
         allowlist = config.get("channel_allowlist")
         blocklist = config.get("channel_blocklist")
 
         if allowlist and blocklist:
-            # Check for conflicts
             allowlist_set = set(allowlist) if allowlist else set()
             blocklist_set = set(blocklist) if blocklist else set()
             conflicts = allowlist_set & blocklist_set
@@ -254,7 +243,6 @@ class ConfigManager:
             updated_config = current_config.copy()
             updated_config.update(updates)
 
-            # Validate
             validation = self.validate_config(updated_config)
             if not validation["valid"]:
                 return {
@@ -290,7 +278,6 @@ class ConfigManager:
         """
         config = self.load_config()
 
-        # Build channel filter summary
         filter_mode = config.get("channel_filter_mode", "none")
         channel_filter_summary = {
             "mode": filter_mode

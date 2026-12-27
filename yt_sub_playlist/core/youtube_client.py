@@ -24,7 +24,6 @@ from ..auth.oauth import get_authenticated_service
 
 logger = logging.getLogger(__name__)
 
-# Global API call counter for quota tracking
 api_call_counter: Dict[str, int] = {}
 
 
@@ -50,10 +49,8 @@ def dump_api_call_log(path: Path) -> None:
     global api_call_counter
     
     try:
-        # Ensure parent directory exists
         path.parent.mkdir(parents=True, exist_ok=True)
         
-        # Write the counter to JSON file
         with open(path, 'w') as f:
             json.dump(api_call_counter, f, indent=2)
         
@@ -79,23 +76,18 @@ def parse_duration_to_seconds(duration: str) -> int:
     if not duration or not duration.startswith('PT'):
         return 0
     
-    # Remove PT prefix and extract time components
     time_part = duration[2:]
     
-    # Initialize components
     hours = minutes = seconds = 0
     
-    # Extract hours
     hours_match = re.search(r'(\d+)H', time_part)
     if hours_match:
         hours = int(hours_match.group(1))
     
-    # Extract minutes
     minutes_match = re.search(r'(\d+)M', time_part)
     if minutes_match:
         minutes = int(minutes_match.group(1))
     
-    # Extract seconds
     seconds_match = re.search(r'(\d+)S', time_part)
     if seconds_match:
         seconds = int(seconds_match.group(1))
@@ -126,7 +118,6 @@ class YouTubeClient:
         self.quota_exceeded = False
         self.data_dir = data_dir
         
-        # Ensure data directory exists
         os.makedirs(data_dir, exist_ok=True)
         os.makedirs(os.path.join(data_dir, "playlist_cache"), exist_ok=True)
 
@@ -148,7 +139,6 @@ class YouTubeClient:
         )
         cache_ttl_hours = 12
         
-        # Check if cache exists and is still valid
         if os.path.exists(cache_file):
             try:
                 cache_age = time.time() - os.path.getmtime(cache_file)
@@ -166,7 +156,6 @@ class YouTubeClient:
                 logger.warning(f"Failed to read playlist cache: {e}")
                 # Continue to fresh fetch
         
-        # Fetch fresh data from API
         logger.info(f"Fetching existing playlist items for {playlist_id}")
         video_ids = set()
         next_page_token = None
@@ -185,7 +174,6 @@ class YouTubeClient:
                 response = request.execute()
                 track_api_call("playlistItems.list")
                 
-                # Extract video IDs from this page
                 if not isinstance(response["items"], list):
                     raise ValueError("Invalid playlist membership response")
                 for item in response['items']:
@@ -194,7 +182,6 @@ class YouTubeClient:
                         raise ValueError("Missing playlist video ID")
                     video_ids.add(video_id)
                 
-                # Check for more pages
                 next_page_token = response.get('nextPageToken')
                 if not next_page_token:
                     break
@@ -257,7 +244,6 @@ class YouTubeClient:
             activity_map = {}
             video_ids = []
 
-            # Extract upload activities
             for item in response.get("items", []):
                 if item["snippet"]["type"] == "upload":
                     video_id = item["contentDetails"]["upload"]["videoId"]
@@ -268,10 +254,8 @@ class YouTubeClient:
                 logger.info("No upload activities found in recent subscriptions")
                 return videos
 
-            # Batch fetch video details including duration
             videos_details = self._get_videos_details(video_ids)
 
-            # Combine activity data with video details
             for video_id, details in videos_details.items():
                 if video_id in activity_map:
                     activity = activity_map[video_id]
@@ -323,7 +307,6 @@ class YouTubeClient:
         videos = []
 
         try:
-            # Step 1: Get all subscribed channels
             subscriptions = self.get_all_subscriptions()
             
             if not subscriptions:
@@ -332,17 +315,14 @@ class YouTubeClient:
 
             logger.info(f"Processing {len(subscriptions)} subscribed channels")
 
-            # Step 2: Process each channel's uploads playlist
             for subscription in subscriptions:
                 channel_id = subscription["channel_id"]
                 channel_title = subscription["channel_title"]
                 
-                # Get the uploads playlist ID for this channel
                 uploads_playlist_id = self._get_uploads_playlist_id(channel_id, channel_title)
                 if not uploads_playlist_id:
                     continue
 
-                # Get recent videos from the uploads playlist
                 channel_videos = self._get_recent_videos_from_uploads_playlist(
                     uploads_playlist_id, channel_title, max_per_channel, published_after
                 )
@@ -454,16 +434,13 @@ class YouTubeClient:
                 logger.debug(f"No recent videos found for {channel_title}")
                 return videos
 
-            # Step 3: Extract video IDs and get detailed information
             video_ids = [item["contentDetails"]["videoId"] for item in playlist_items]
             video_details = self._get_videos_details(video_ids)
 
-            # Step 4: Combine matching uploads with video details
             for item in playlist_items:
                 video_id = item["contentDetails"]["videoId"]
                 snippet = item["snippet"]
                 
-                # Get video details if available
                 if video_id not in video_details:
                     logger.debug(f"No details found for video {video_id}")
                     continue
@@ -564,7 +541,6 @@ class YouTubeClient:
                         "liveBroadcastContent": live_broadcast_content
                     }
                 
-                # Log any missing videos from the batch
                 missing_videos = set(video_ids) - set(batch_details.keys())
                 if missing_videos:
                     logger.warning(f"Videos not found or unavailable: {list(missing_videos)}")
@@ -625,7 +601,6 @@ class YouTubeClient:
         logger.info(f"Fetching details for {len(unique_video_ids)} videos using {total_batches} batched API calls")
 
         for i in range(0, len(unique_video_ids), batch_size):
-            # Stop processing if quota was exceeded
             if self.quota_exceeded:
                 logger.warning(f"Skipping remaining video detail batches due to quota exceeded")
                 break
@@ -675,7 +650,6 @@ class YouTubeClient:
             Playlist ID if successful, None if failed
         """
         if playlist_id:
-            # Verify the playlist exists and is accessible
             try:
                 request = self.service.playlists().list(
                     part="snippet", id=playlist_id
@@ -700,7 +674,6 @@ class YouTubeClient:
                     logger.error(f"Error checking playlist {playlist_id}: {e}")
                     return None
 
-        # Create new playlist
         try:
             playlist_body = {
                 "snippet": {
@@ -761,7 +734,6 @@ class YouTubeClient:
             return True
 
         except HttpError as e:
-            # Handle common errors gracefully
             if e.resp.status == 409:
                 logger.debug(f"Video {video_id} already in playlist {playlist_id}")
                 return True  # Consider duplicates as success
@@ -796,7 +768,6 @@ class YouTubeClient:
         # Fetch existing playlist items to avoid duplicates
         existing_video_ids = self.fetch_existing_playlist_items(playlist_id)
         
-        # Filter out duplicates before attempting insertion
         new_video_ids = []
         skipped_duplicates = []
         
@@ -807,7 +778,6 @@ class YouTubeClient:
             else:
                 new_video_ids.append(video_id)
         
-        # Log duplicate detection results
         if skipped_duplicates:
             logger.info(f"Skipped {len(skipped_duplicates)} duplicate videos (quota saved: {len(skipped_duplicates) * 50} units)")
         
@@ -816,14 +786,12 @@ class YouTubeClient:
             # Return success for all videos since they're already in the playlist
             return {video_id: True for video_id in video_ids}
 
-        # Process only new videos
         results = {}
         
         # Mark all skipped duplicates as successful (they're already in the playlist)
         for video_id in skipped_duplicates:
             results[video_id] = True
 
-        # Add only the new videos
         logger.info(f"Adding {len(new_video_ids)} new videos to playlist")
         for video_id in new_video_ids:
             # Stop processing if quota was exceeded

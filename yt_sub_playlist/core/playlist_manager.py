@@ -91,7 +91,6 @@ class PlaylistManager:
         Returns:
             List of video metadata dicts with 'added' field indicating success
         """
-        # Step 1: Fetch recent subscription videos
         logger.info(f"Fetching videos published after {published_after}")
         videos = self.client.get_recent_uploads_from_subscriptions(
             published_after=published_after,
@@ -102,7 +101,6 @@ class PlaylistManager:
             logger.info("No recent subscription videos found")
             return []
 
-        # Step 2: Filter videos based on criteria
         filtered_videos = self.filter.filter_videos(videos, channel_whitelist)
 
         if not filtered_videos:
@@ -113,7 +111,6 @@ class PlaylistManager:
         filtered_videos.sort(key=lambda video: video["published_at"], reverse=True)
         filtered_videos = filtered_videos[:self.config["max_videos"]]
 
-        # Step 3: Add videos to playlist
         return self.add_videos_to_playlist(
             playlist_id=playlist_id,
             videos=filtered_videos,
@@ -148,17 +145,14 @@ class PlaylistManager:
             # Return videos with added=True for dry run
             return [dict(video, added=True) for video in videos]
 
-        # Add videos to playlist using the client
         video_ids = [video["video_id"] for video in videos]
         results = self.client.add_videos_to_playlist(playlist_id, video_ids)
 
-        # Create detailed results with metadata
         detailed_results = []
         for video in videos:
             video_id = video["video_id"]
             added = results.get(video_id, False)
 
-            # Update cache for successful additions
             if added:
                 self.cache.mark_processed(
                     video_id, title=video["title"], channel=video["channel_title"]
@@ -167,7 +161,6 @@ class PlaylistManager:
             else:
                 logger.warning(f"❌ Failed to add: {video['title']}")
 
-            # Add the 'added' field to the video metadata
             video_result = dict(video, added=added)
             detailed_results.append(video_result)
 
@@ -237,7 +230,6 @@ class PlaylistManager:
             return
 
         try:
-            # Write CSV report
             os.makedirs(os.path.dirname(report_path), exist_ok=True)
             with open(report_path, 'w', newline='', encoding='utf-8') as csvfile:
                 fieldnames = [
@@ -255,7 +247,6 @@ class PlaylistManager:
             added_count = sum(1 for v in video_results if v.get('added', False))
             logger.info(f"Report written to {report_path} ({added_count}/{len(video_results)} videos added)")
 
-            # Automatically update dashboard JSON
             self._write_dashboard_json(video_results)
 
         except Exception as e:
@@ -274,7 +265,6 @@ class PlaylistManager:
             project_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
             dashboard_json_path = os.path.join(project_root, 'dashboard', 'playlist.json')
 
-            # Convert video results to dashboard format
             playlist_data = []
             for video in video_results:
                 playlist_data.append({
@@ -288,7 +278,6 @@ class PlaylistManager:
                     'added': bool(video.get('added', False))
                 })
 
-            # Write JSON file
             os.makedirs(os.path.dirname(dashboard_json_path), exist_ok=True)
             with open(dashboard_json_path, 'w', encoding='utf-8') as jsonfile:
                 json.dump(playlist_data, jsonfile, indent=2, ensure_ascii=False)

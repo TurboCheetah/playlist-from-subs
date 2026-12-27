@@ -17,10 +17,8 @@ sys.path.append(str(Path(__file__).parent.parent.parent))
 
 logger = logging.getLogger(__name__)
 
-# Create blueprint
 channels_bp = Blueprint('channels', __name__, url_prefix='/api/channels')
 
-# Try to import YouTube client
 try:
     from yt_sub_playlist.core.youtube_client import YouTubeClient
     from yt_sub_playlist.config.env_loader import load_config as load_env_config
@@ -64,10 +62,8 @@ def get_channels():
                 'timestamp': datetime.now().isoformat()
             }), 503
 
-        # Get subscriptions
         subscriptions = client.get_all_subscriptions()
 
-        # Format channel data
         channels = []
         for sub in subscriptions:
             channel_info = {
@@ -80,7 +76,6 @@ def get_channels():
             }
             channels.append(channel_info)
 
-        # Sort by channel title
         channels.sort(key=lambda x: x['channel_title'].lower())
 
         return jsonify({
@@ -156,7 +151,6 @@ def update_whitelist():
         enabled = data.get('enabled', False)
         channel_ids = data.get('channel_ids', [])
 
-        # Validate channel_ids is a list
         if not isinstance(channel_ids, list):
             return jsonify({
                 'success': False,
@@ -167,7 +161,6 @@ def update_whitelist():
 
         config_manager = ConfigManager()
 
-        # Update config
         whitelist_value = channel_ids if enabled and channel_ids else None
 
         result = config_manager.update_config({
@@ -266,14 +259,12 @@ def update_filter_config():
         allowlist = data.get('allowlist', [])
         blocklist = data.get('blocklist', [])
 
-        # Validate mode
         if mode not in ['none', 'allowlist', 'blocklist']:
             return jsonify({
                 'success': False,
                 'error': 'mode must be one of: none, allowlist, blocklist'
             }), 400
 
-        # Validate lists
         if not isinstance(allowlist, list):
             return jsonify({
                 'success': False,
@@ -290,7 +281,6 @@ def update_filter_config():
 
         config_manager = ConfigManager()
 
-        # Prepare update based on mode
         update_data = {
             'channel_filter_mode': mode
         }
@@ -361,10 +351,8 @@ def search_channels():
                 'channels': []
             }), 503
 
-        # Get all subscriptions
         subscriptions = client.get_all_subscriptions()
 
-        # Filter by query
         matching = [
             {
                 'channel_id': sub['channel_id'],

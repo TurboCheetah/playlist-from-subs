@@ -7,16 +7,13 @@
 
 set -euo pipefail
 
-# Get the directory containing this script
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$(dirname "$SCRIPT_DIR")")"
 
-# Change to project directory
 cd "$PROJECT_DIR"
 
 echo "Resetting YouTube API authentication..."
 
-# Remove stored token file
 if [ -f "token.json" ]; then
     rm -f "token.json"
     echo "✅ Removed stored authentication token (token.json)"
@@ -24,7 +21,6 @@ else
     echo "ℹ️  No stored token found (token.json)"
 fi
 
-# Test authentication to trigger OAuth flow
 echo ""
 echo "Testing authentication (this will open your browser)..."
 

@@ -1,8 +1,5 @@
-// Configuration Page JavaScript
-
 const API_BASE = 'http://localhost:5001';
 
-// DOM Elements
 const elements = {
     playlistName: document.getElementById('playlistName'),
     playlistVisibility: document.getElementById('playlistVisibility'),
@@ -43,14 +40,12 @@ const elements = {
     cacheAge: document.getElementById('cacheAge')
 };
 
-// Initialize
 document.addEventListener('DOMContentLoaded', () => {
     loadConfiguration();
     loadStats();
     setupEventListeners();
 });
 
-// Load current configuration
 async function loadConfiguration() {
     try {
         const response = await fetch(`${API_BASE}/api/config`);
@@ -63,7 +58,6 @@ async function loadConfiguration() {
             elements.playlistVisibility.value = config.playlist_visibility || 'unlisted';
             elements.minDuration.value = config.min_duration_seconds || 60;
 
-            // Max duration handling
             if (config.max_duration_seconds) {
                 elements.maxDuration.value = config.max_duration_seconds;
                 elements.unlimitedDuration.checked = false;
@@ -72,7 +66,6 @@ async function loadConfiguration() {
                 elements.unlimitedDuration.checked = true;
             }
 
-            // Date filter mode and values
             elements.dateFilterMode.value = config.date_filter_mode || 'lookback';
             elements.lookbackHours.value = config.lookback_hours || 24;
             elements.dateFilterDays.value = config.date_filter_days || 7;
@@ -82,7 +75,6 @@ async function loadConfiguration() {
             elements.maxVideos.value = config.max_videos || 50;
             elements.skipLiveContent.checked = config.skip_live_content !== false;
 
-            // Keyword filter settings
             elements.keywordFilterMode.value = config.keyword_filter_mode || 'none';
             elements.keywordInclude.value = (config.keyword_include || []).join('\n');
             elements.keywordExclude.value = (config.keyword_exclude || []).join('\n');
@@ -102,10 +94,8 @@ async function loadConfiguration() {
     }
 }
 
-// Load system statistics
 async function loadStats() {
     try {
-        // Load quota stats
         const quotaResponse = await fetch(`${API_BASE}/api/stats/quota`);
         const quotaData = await quotaResponse.json();
 
@@ -118,7 +108,6 @@ async function loadStats() {
             elements.quotaBar.style.width = `${percentage}%`;
             elements.quotaBar.textContent = `${percentage.toFixed(1)}%`;
 
-            // Color code the quota bar
             if (percentage > 90) {
                 elements.quotaBar.className = 'quota-fill danger';
             } else if (percentage > 70) {
@@ -128,7 +117,6 @@ async function loadStats() {
             }
         }
 
-        // Load cache stats
         const cacheResponse = await fetch(`${API_BASE}/api/stats/cache`);
         const cacheData = await cacheResponse.json();
 
@@ -143,42 +131,33 @@ async function loadStats() {
     }
 }
 
-// Setup event listeners
 function setupEventListeners() {
-    // Range sliders
     elements.minDuration.addEventListener('input', updateRangeDisplays);
     elements.maxDuration.addEventListener('input', updateRangeDisplays);
     elements.lookbackHours.addEventListener('input', updateRangeDisplays);
     elements.maxVideos.addEventListener('input', updateRangeDisplays);
 
-    // Unlimited duration checkbox
     elements.unlimitedDuration.addEventListener('change', () => {
         elements.maxDuration.disabled = elements.unlimitedDuration.checked;
         updateRangeDisplays();
     });
 
-    // Date filter mode dropdown
     elements.dateFilterMode.addEventListener('change', updateDateFilterVisibility);
 
-    // Keyword filter mode dropdown
     elements.keywordFilterMode.addEventListener('change', updateKeywordFilterVisibility);
 
-    // Buttons
     elements.saveBtn.addEventListener('click', saveConfiguration);
     elements.previewBtn.addEventListener('click', previewChanges);
     elements.resetBtn.addEventListener('click', resetToDefaults);
 }
 
-// Update keyword filter visibility based on selected mode
 function updateKeywordFilterVisibility() {
     const mode = elements.keywordFilterMode.value;
 
-    // Hide all groups first
     elements.keywordIncludeGroup.style.display = 'none';
     elements.keywordExcludeGroup.style.display = 'none';
     elements.keywordAdvancedOptions.style.display = 'none';
 
-    // Show appropriate groups based on mode
     if (mode === 'include') {
         elements.keywordIncludeGroup.style.display = 'block';
         elements.keywordAdvancedOptions.style.display = 'block';
@@ -191,16 +170,13 @@ function updateKeywordFilterVisibility() {
     }
 }
 
-// Update date filter visibility based on selected mode
 function updateDateFilterVisibility() {
     const mode = elements.dateFilterMode.value;
 
-    // Hide all groups first
     elements.lookbackGroup.style.display = 'none';
     elements.daysGroup.style.display = 'none';
     elements.dateRangeGroup.style.display = 'none';
 
-    // Show the appropriate group
     if (mode === 'lookback') {
         elements.lookbackGroup.style.display = 'block';
     } else if (mode === 'days') {
@@ -210,16 +186,13 @@ function updateDateFilterVisibility() {
     }
 }
 
-// Update range slider displays
 function updateRangeDisplays() {
-    // Min duration
     const minDuration = parseInt(elements.minDuration.value);
     const minDurationText = minDuration >= 60
         ? `${Math.floor(minDuration / 60)} min ${minDuration % 60} sec`
         : `${minDuration} seconds`;
     elements.minDurationValue.textContent = minDurationText;
 
-    // Max duration
     if (elements.unlimitedDuration.checked) {
         elements.maxDurationValue.textContent = 'Unlimited';
     } else {
@@ -230,19 +203,16 @@ function updateRangeDisplays() {
         elements.maxDurationValue.textContent = maxDurationText;
     }
 
-    // Lookback hours
     const lookbackHours = parseInt(elements.lookbackHours.value);
     const lookbackText = lookbackHours >= 24
         ? `${Math.floor(lookbackHours / 24)} days`
         : `${lookbackHours} hours`;
     elements.lookbackHoursValue.textContent = lookbackText;
 
-    // Max videos
     const maxVideos = parseInt(elements.maxVideos.value);
     elements.maxVideosValue.textContent = `${maxVideos} videos`;
 }
 
-// Get current form values as config object
 function getConfigFromForm() {
     const config = {
         playlist_name: elements.playlistName.value,
@@ -260,7 +230,6 @@ function getConfigFromForm() {
         config.max_duration_seconds = null;
     }
 
-    // Date filter settings
     const dateMode = elements.dateFilterMode.value;
     config.date_filter_mode = dateMode;
 
@@ -279,7 +248,6 @@ function getConfigFromForm() {
         config.date_filter_end = null;
     }
 
-    // Keyword filter settings
     const keywordMode = elements.keywordFilterMode.value;
     config.keyword_filter_mode = keywordMode;
 
@@ -296,7 +264,6 @@ function getConfigFromForm() {
     return config;
 }
 
-// Save configuration
 async function saveConfiguration() {
     try {
         setLoading(true);
@@ -335,7 +302,6 @@ async function previewChanges() {
 
         showMessage('🔍 Running preview with new settings... This may take a few minutes.', 'success');
 
-        // First validate the config
         const validateResponse = await fetch(`${API_BASE}/api/config/validate`, {
             method: 'POST',
             headers: {
@@ -364,7 +330,6 @@ async function previewChanges() {
     }
 }
 
-// Reset to defaults
 async function resetToDefaults() {
     if (!confirm('Are you sure you want to reset all settings to defaults?')) {
         return;
@@ -381,7 +346,6 @@ async function resetToDefaults() {
 
         if (data.success) {
             showMessage('✅ Configuration reset to defaults', 'success');
-            // Reload the configuration
             await loadConfiguration();
             setTimeout(() => hideMessage(), 3000);
         } else {
@@ -395,18 +359,15 @@ async function resetToDefaults() {
     }
 }
 
-// Show message
 function showMessage(text, type) {
     elements.message.textContent = text;
     elements.message.className = `message ${type} show`;
 }
 
-// Hide message
 function hideMessage() {
     elements.message.className = 'message';
 }
 
-// Set loading state
 function setLoading(isLoading) {
     const container = document.querySelector('.config-container');
     if (isLoading) {

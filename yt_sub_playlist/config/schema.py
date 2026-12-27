@@ -17,7 +17,6 @@ class ConfigSchema:
     and validation rules for the application.
     """
     
-    # Default configuration values
     DEFAULTS = {
         "playlist_name": "Auto Playlist from Subscriptions",
         "playlist_visibility": "unlisted",
@@ -67,7 +66,6 @@ class ConfigSchema:
         "skip_live_content",
     }
     
-    # Valid values for specific configuration keys
     VALID_VALUES = {
         "playlist_visibility": {"private", "unlisted", "public"},
         "channel_filter_mode": {"none", "allowlist", "blocklist"},
@@ -90,14 +88,11 @@ class ConfigSchema:
         Raises:
             ValueError: If configuration is invalid
         """
-        # Apply defaults for missing values
         validated_config = cls.DEFAULTS.copy()
         validated_config.update(config)
 
-        # Migrate legacy whitelist to allowlist if needed
         validated_config = cls._migrate_legacy_whitelist(validated_config)
 
-        # Validate specific fields
         cls._validate_playlist_visibility(validated_config.get("playlist_visibility"))
         cls._validate_channel_filter_mode(validated_config.get("channel_filter_mode"))
         cls._validate_channel_lists(validated_config)
@@ -117,14 +112,11 @@ class ConfigSchema:
 
         If channel_whitelist exists and new fields are not set, migrate to allowlist mode.
         """
-        # If new system is already configured, skip migration
         if config.get("channel_filter_mode") != "none" or config.get("channel_allowlist") or config.get("channel_blocklist"):
             return config
 
-        # Check for legacy whitelist
         legacy_whitelist = config.get("channel_whitelist")
         if legacy_whitelist:
-            # Migrate to allowlist mode
             config["channel_filter_mode"] = "allowlist"
             config["channel_allowlist"] = list(legacy_whitelist) if isinstance(legacy_whitelist, set) else legacy_whitelist
             # Keep legacy field for backward compatibility
@@ -158,16 +150,13 @@ class ConfigSchema:
         allowlist = config.get("channel_allowlist")
         blocklist = config.get("channel_blocklist")
 
-        # Validate list types
         if allowlist is not None and not isinstance(allowlist, (list, set)):
             raise ValueError("channel_allowlist must be a list or set of channel IDs")
 
         if blocklist is not None and not isinstance(blocklist, (list, set)):
             raise ValueError("channel_blocklist must be a list or set of channel IDs")
 
-        # Check for conflicting configuration
         if allowlist and blocklist:
-            # Find channels in both lists
             allowlist_set = set(allowlist) if allowlist else set()
             blocklist_set = set(blocklist) if blocklist else set()
             conflicts = allowlist_set & blocklist_set
@@ -177,7 +166,6 @@ class ConfigSchema:
                     f"Channels cannot be in both allowlist and blocklist: {conflicts}"
                 )
 
-        # Warn if lists are set but mode doesn't match
         if mode == "allowlist" and blocklist:
             raise ValueError("Cannot use blocklist when filter mode is 'allowlist'")
 
@@ -203,7 +191,6 @@ class ConfigSchema:
                         f"Must be an integer between {min_val} and {max_val}"
                     )
 
-        # Validate duration range logic
         min_duration = config.get("min_duration_seconds")
         max_duration = config.get("max_duration_seconds")
         if min_duration is not None and max_duration is not None:
@@ -228,7 +215,6 @@ class ConfigSchema:
         """Validate date filter configuration fields."""
         mode = config.get("date_filter_mode", "lookback")
 
-        # Validate date_filter_days (if set)
         days = config.get("date_filter_days")
         if days is not None:
             if type(days) is not int or days < 1 or days > 365:
@@ -237,7 +223,6 @@ class ConfigSchema:
                     f"Must be an integer between 1 and 365"
                 )
 
-        # Validate date_filter_start and date_filter_end (if set)
         start_date_str = config.get("date_filter_start")
         end_date_str = config.get("date_filter_end")
 
@@ -259,7 +244,6 @@ class ConfigSchema:
                     f"Must be in YYYY-MM-DD format"
                 )
 
-        # Validate date range logic (start <= end)
         if start_date_str is not None and end_date_str is not None:
             start_date = datetime.strptime(start_date_str, "%Y-%m-%d")
             end_date = datetime.strptime(end_date_str, "%Y-%m-%d")
@@ -269,7 +253,6 @@ class ConfigSchema:
                     f"date_filter_start ({start_date_str})"
                 )
 
-        # Validate mode-specific requirements
         if mode == "days" and days is None:
             raise ValueError(
                 "date_filter_days is required when date_filter_mode is 'days'"
@@ -309,7 +292,6 @@ class ConfigSchema:
         include_list = config.get("keyword_include")
         exclude_list = config.get("keyword_exclude")
 
-        # Validate list types
         if include_list is not None:
             if not isinstance(include_list, list):
                 raise ValueError("keyword_include must be a list of strings")
@@ -324,7 +306,6 @@ class ConfigSchema:
             if not all(isinstance(k, str) for k in exclude_list):
                 raise ValueError("keyword_exclude must contain only strings")
 
-        # Validate boolean fields
         case_sensitive = config.get("keyword_case_sensitive", False)
         search_description = config.get("keyword_search_description", False)
 
@@ -334,7 +315,6 @@ class ConfigSchema:
         if not isinstance(search_description, bool):
             raise ValueError("keyword_search_description must be a boolean")
 
-        # Validate mode-specific requirements
         if mode == "include" and (not include_list or len(include_list) == 0):
             raise ValueError(
                 "keyword_include list is required and must not be empty "
@@ -376,7 +356,6 @@ class ConfigSchema:
             f"  Visibility: {config.get('playlist_visibility', 'unlisted')}",
         ]
 
-        # Duration summary
         min_dur = config.get('min_duration_seconds', 60)
         max_dur = config.get('max_duration_seconds')
         if max_dur:
@@ -384,7 +363,6 @@ class ConfigSchema:
         else:
             summary_lines.append(f"  Min Duration: {min_dur}s")
 
-        # Date filtering summary
         date_mode = config.get('date_filter_mode', 'lookback')
         if date_mode == 'lookback':
             summary_lines.append(f"  Lookback: {config.get('lookback_hours', 24)} hours")
@@ -401,7 +379,6 @@ class ConfigSchema:
             f"  Skip Live: {config.get('skip_live_content', True)}",
         ])
 
-        # Channel filtering summary
         filter_mode = config.get('channel_filter_mode', 'none')
         if filter_mode == 'allowlist':
             allowlist = config.get('channel_allowlist', [])
@@ -418,7 +395,6 @@ class ConfigSchema:
         else:
             summary_lines.append(f"  Channel Filter: None (all channels)")
 
-        # Keyword filtering summary
         keyword_mode = config.get('keyword_filter_mode', 'none')
         if keyword_mode != 'none':
             include_list = config.get('keyword_include', [])

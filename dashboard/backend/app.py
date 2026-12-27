@@ -29,7 +29,6 @@ except ImportError as e:
     print("API will work with static data only")
     CLI_AVAILABLE = False
 
-# Import new API blueprints
 from config_api import config_bp
 from channels_api import channels_bp
 from stats_api import stats_bp
@@ -46,16 +45,13 @@ def require_local_write_origin():
         return jsonify(success=False, error="Local dashboard origin required"), 403
 
 
-# Register blueprints
 app.register_blueprint(config_bp)
 app.register_blueprint(channels_bp)
 app.register_blueprint(stats_bp)
 
-# Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Configuration
 DASHBOARD_DIR = Path(__file__).parent.parent
 DATA_DIR = Path(__file__).parent.parent.parent / "yt_sub_playlist" / "data"
 REPORTS_DIR = Path(__file__).parent.parent.parent / "yt_sub_playlist" / "reports"
@@ -74,19 +70,16 @@ class PlaylistAPI:
         2. Generated dashboard JSON
         3. Static sample data
         """
-        # Try CSV report first (most recent from CLI runs)
         csv_data = self._load_from_csv_report()
         if csv_data:
             logger.info("Loaded playlist from CSV report")
             return csv_data
         
-        # Try dashboard JSON data
         json_data = self._load_from_json()
         if json_data:
             logger.info("Loaded playlist from JSON data")
             return json_data
             
-        # Fallback to sample data
         logger.info("Using sample data - no real playlist data found")
         return self._load_sample_data()
     
@@ -97,7 +90,6 @@ class PlaylistAPI:
             if not csv_files:
                 return None
                 
-            # Get the most recent CSV file
             latest_csv = max(csv_files, key=lambda f: f.stat().st_mtime)
             
             # Check if file is recent (within last 24 hours)
@@ -180,7 +172,6 @@ class PlaylistAPI:
             }
         
         try:
-            # Run the CLI tool with report generation
             cmd = [
                 sys.executable, '-m', 'yt_sub_playlist',
                 '--report', str(REPORTS_DIR / f"dashboard_refresh_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv")
@@ -191,7 +182,6 @@ class PlaylistAPI:
             
             logger.info(f"Running CLI command: {' '.join(cmd)}")
             
-            # Change to project root directory
             project_root = Path(__file__).parent.parent.parent
             result = subprocess.run(
                 cmd, 
@@ -252,10 +242,8 @@ class PlaylistAPI:
             'timestamp': datetime.now().isoformat()
         }
 
-# Initialize API controller
 api = PlaylistAPI()
 
-# Routes
 @app.route('/')
 def index():
     """Serve the dashboard HTML."""
@@ -340,17 +328,14 @@ def internal_error(error):
     }), 500
 
 if __name__ == '__main__':
-    # Ensure required directories exist
     REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     
-    # Log startup info
     logger.info("=== YouTube Playlist Dashboard Backend ===")
     logger.info(f"CLI Available: {CLI_AVAILABLE}")
     logger.info(f"Data Directory: {DATA_DIR}")
     logger.info(f"Reports Directory: {REPORTS_DIR}")
     logger.info(f"Dashboard Directory: {DASHBOARD_DIR}")
     
-    # Start the Flask development server
     app.run(
         host='127.0.0.1',
         port=5001,  # Changed from 5000 to avoid macOS AirPlay conflict

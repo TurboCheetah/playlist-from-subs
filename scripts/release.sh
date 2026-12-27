@@ -4,13 +4,11 @@
 
 set -e
 
-# Colors for output
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
-# Check if npm is installed
 if ! command -v npm &> /dev/null; then
     echo -e "${RED}Error: npm is not installed${NC}"
     echo "Please install Node.js and npm first:"
@@ -19,13 +17,11 @@ if ! command -v npm &> /dev/null; then
     exit 1
 fi
 
-# Check if node_modules exists, if not install dependencies
 if [ ! -d "node_modules" ]; then
     echo -e "${YELLOW}Installing dependencies...${NC}"
     npm install
 fi
 
-# Display menu
 echo -e "${GREEN}=== yt-sub-playlist Release Tool ===${NC}"
 echo ""
 echo "What would you like to do?"

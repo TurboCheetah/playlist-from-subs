@@ -19,14 +19,12 @@ source = { editable = "." }
 requires-dist = []
 `;
 
-// readVersion finds the yt-sub-playlist version, not flask's
 assert.equal(
   updater.readVersion(SAMPLE),
   "4.1.0",
   "readVersion returns yt-sub-playlist version, not flask's"
 );
 
-// writeVersion updates only the yt-sub-playlist [[package]] block
 const bumped = updater.writeVersion(SAMPLE, "4.2.0");
 assert.match(
   bumped,
@@ -39,7 +37,6 @@ assert.match(
   "writeVersion leaves flask version alone"
 );
 
-// readVersion throws when the project package is missing
 assert.throws(
   () => updater.readVersion(`[[package]]\nname = "flask"\nversion = "3.0.0"\n`),
   /yt-sub-playlist package not found/,

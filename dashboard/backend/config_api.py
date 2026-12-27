@@ -14,10 +14,8 @@ from config_manager import ConfigManager
 
 logger = logging.getLogger(__name__)
 
-# Create blueprint
 config_bp = Blueprint('config', __name__, url_prefix='/api/config')
 
-# Initialize config manager
 config_manager = ConfigManager()
 
 
@@ -64,7 +62,6 @@ def update_config():
 
         updates = request.get_json()
 
-        # Update configuration
         result = config_manager.update_config(updates)
 
         if result['success']:

@@ -21,11 +21,9 @@ from .schema import ConfigSchema
 
 logger = logging.getLogger(__name__)
 
-# Cache configuration
 CACHE_FILE = 'processed_videos.json'
 CACHE_TTL_DAYS = 30
 
-# Config file path
 CONFIG_JSON_PATH = Path("config.json")
 
 
@@ -59,14 +57,12 @@ def load_config(max_videos: Optional[int] = None) -> Dict[str, Any]:
     """
     load_dotenv()
 
-    # Load config.json preferences
     json_config = load_config_json()
 
     if max_videos is None:
         env_limit = os.getenv("MAX_VIDEOS_TO_FETCH")
         max_videos = int(env_limit) if env_limit else json_config.get("max_videos", ConfigSchema.DEFAULTS["max_videos"])
 
-    # Define defaults
     defaults = {
         "playlist_name": "Auto Playlist from Subscriptions",
         "playlist_visibility": "unlisted",
@@ -105,7 +101,6 @@ def load_config(max_videos: Optional[int] = None) -> Dict[str, Any]:
         ),
     }
 
-    # Migrate legacy whitelist to new system if needed
     config = _migrate_legacy_channel_filter(config)
 
     return ConfigSchema.validate_config(config)
@@ -204,14 +199,12 @@ def _migrate_legacy_channel_filter(config: Dict[str, Any]) -> Dict[str, Any]:
     Returns:
         Updated configuration with migration applied
     """
-    # If new system is already configured, skip migration
     if config.get("channel_filter_mode") != "none":
         return config
 
     if config.get("channel_allowlist") or config.get("channel_blocklist"):
         return config
 
-    # Check for legacy whitelist
     legacy_whitelist = config.get("channel_whitelist")
     if legacy_whitelist:
         logger.info("Migrating legacy channel_whitelist to channel_allowlist")
@@ -265,7 +258,6 @@ class VideoCache:
         self.ttl_days = ttl_days
         self._cache: Dict[str, Dict[str, Any]] = {}
         
-        # Ensure parent directory exists
         self.cache_file.parent.mkdir(parents=True, exist_ok=True)
         
         self._load_cache()
@@ -280,7 +272,6 @@ class VideoCache:
             with open(self.cache_file, 'r', encoding='utf-8') as f:
                 raw_cache = json.load(f)
             
-            # Garbage collect expired entries
             cutoff = (datetime.utcnow() - timedelta(days=self.ttl_days)).isoformat()
             self._cache = {
                 video_id: data
@@ -288,7 +279,6 @@ class VideoCache:
                 if data.get('added_at', '') > cutoff
             }
             
-            # Save cleaned cache back if we removed items
             if len(self._cache) != len(raw_cache):
                 self._save_cache()
                 logger.debug(f"Garbage collected {len(raw_cache) - len(self._cache)} expired cache entries")

@@ -18,10 +18,8 @@ sys.path.append(str(Path(__file__).parent.parent.parent))
 
 logger = logging.getLogger(__name__)
 
-# Create blueprint
 stats_bp = Blueprint('stats', __name__, url_prefix='/api/stats')
 
-# File paths
 DATA_DIR = Path(__file__).parent.parent.parent / "yt_sub_playlist" / "data"
 API_CALL_LOG_FILE = DATA_DIR / "api_call_log.json"
 
@@ -50,11 +48,9 @@ def get_quota_stats():
                 'timestamp': datetime.now().isoformat()
             })
 
-        # Read API call log
         with open(API_CALL_LOG_FILE, 'r', encoding='utf-8') as f:
             log_data = json.load(f)
 
-        # Extract quota info
         daily_quota_used = log_data.get('daily_quota_used', 0)
         daily_quota_limit = log_data.get('daily_quota_limit', 10000)
         percentage_used = (daily_quota_used / daily_quota_limit * 100) if daily_quota_limit > 0 else 0
@@ -131,7 +127,6 @@ def get_quota_history():
                 date = timestamp.split('T')[0]
                 daily_usage[date] += cost
 
-        # Convert to list and sort
         history = [
             {'date': date, 'quota_used': usage}
             for date, usage in sorted(daily_usage.items(), reverse=True)[:days]
@@ -200,7 +195,6 @@ def get_filter_stats():
     """
     try:
         # TODO: Implement filter stats persistence
-        # For now, return placeholder data
 
         return jsonify({
             'success': True,
@@ -229,7 +223,6 @@ def get_system_stats():
         JSON response with comprehensive system stats
     """
     try:
-        # Get quota stats
         quota_info = {'available': False}
         if API_CALL_LOG_FILE.exists():
             try:
@@ -243,7 +236,6 @@ def get_system_stats():
             except:
                 pass
 
-        # Get cache stats
         cache_info = {'available': False}
         try:
             from yt_sub_playlist.config.env_loader import VideoCache
@@ -257,7 +249,6 @@ def get_system_stats():
         except:
             pass
 
-        # Get config info
         config_info = {'available': False}
         try:
             from config_manager import ConfigManager

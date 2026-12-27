@@ -32,7 +32,7 @@ Examples:
   python -m yt_sub_playlist                    # Normal run with .env config
   python -m yt_sub_playlist --dry-run          # See what would be added without changes
   python -m yt_sub_playlist --verbose          # Enable debug logging
-  python -m yt_sub_playlist --limit 10         # Fetch max 10 recent videos
+  python -m yt_sub_playlist --limit 10         # Process at most 10 matching videos
   python -m yt_sub_playlist --report output.csv # Generate CSV report of added videos
         """,
     )
@@ -50,7 +50,7 @@ Examples:
     parser.add_argument(
         "--limit",
         type=int,
-        help="Maximum number of recent videos to fetch (overrides MAX_VIDEOS_TO_FETCH)",
+        help="Maximum matching videos to process across all channels, 1-200 (overrides MAX_VIDEOS_TO_FETCH)",
     )
 
     parser.add_argument(
@@ -81,15 +81,13 @@ def main():
 
     try:
         # Load configuration
-        config = load_config()
-        if args.limit:
-            config["max_videos"] = args.limit
+        config = load_config(max_videos=args.limit)
 
         logger.info(
             f"Starting yt-sub-playlist ({'DRY RUN' if args.dry_run else 'LIVE RUN'})"
         )
         logger.info(
-            f"Config: {config['lookback_hours']}h lookback, {config['min_duration_seconds']}s min duration"
+            f"Config: {config['date_filter_mode']} date filter, {config['min_duration_seconds']}s min duration"
         )
 
         # Initialize playlist manager
@@ -114,7 +112,7 @@ def main():
         )
 
         # Fetch recent subscription videos and sync to playlist
-        published_after = get_published_after_timestamp(config["lookback_hours"])
+        published_after = get_published_after_timestamp(config["lookback_hours"], config)
         
         video_results = manager.sync_subscription_videos_to_playlist(
             playlist_id=playlist_id,

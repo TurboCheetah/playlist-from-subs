@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Dict, List, Any, Optional
 
 from flask import Flask, jsonify, request, send_from_directory
-from flask_cors import CORS, cross_origin
+from flask_cors import CORS
 
 # Add the parent directory to Python path to import yt_sub_playlist
 sys.path.append(str(Path(__file__).parent.parent.parent))
@@ -35,14 +35,16 @@ from channels_api import channels_bp
 from stats_api import stats_bp
 
 app = Flask(__name__)
-# Enable CORS for frontend development - permissive for local development
-CORS(app, resources={
-    r"/*": {
-        "origins": "*",  # Allow all origins for local development
-        "methods": ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-        "allow_headers": ["Content-Type", "Authorization"]
-    }
-})
+DASHBOARD_ORIGINS = ("http://localhost:5001", "http://127.0.0.1:5001")
+CORS(app, origins=DASHBOARD_ORIGINS)
+
+
+@app.before_request
+def require_local_write_origin():
+    # Simple browser POSTs reach Flask even without CORS permission.
+    if request.method not in {"GET", "HEAD", "OPTIONS"} and request.origin not in DASHBOARD_ORIGINS:
+        return jsonify(success=False, error="Local dashboard origin required"), 403
+
 
 # Register blueprints
 app.register_blueprint(config_bp)
@@ -287,8 +289,10 @@ def get_playlist():
 def refresh_playlist():
     """Refresh playlist data by running the CLI tool."""
     try:
-        # Get optional dry_run parameter
-        dry_run = request.json.get('dry_run', False) if request.is_json else False
+        body = request.get_json(silent=True)
+        if not isinstance(body, dict) or not isinstance(body.get("dry_run"), bool):
+            return jsonify(success=False, error="Expected a JSON boolean dry_run"), 400
+        dry_run = body["dry_run"]
         
         result = api.refresh_playlist(dry_run=dry_run)
         status_code = 200 if result['success'] else 500
@@ -304,7 +308,6 @@ def refresh_playlist():
         }), 500
 
 @app.route('/api/status', methods=['GET'])
-@cross_origin()
 def get_status():
     """Get system status and health check."""
     try:

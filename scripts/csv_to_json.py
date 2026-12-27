@@ -13,11 +13,13 @@ def csv_to_playlist_json(csv_path: str, json_path: str = None) -> str:
     """Convert CSV report to playlist JSON format."""
     
     if json_path is None:
-        json_path = csv_path.replace('.csv', '.json')
+        json_path = str(Path(csv_path).with_suffix('.json'))
     
     playlist = []
     
     try:
+        if Path(json_path).exists() and Path(csv_path).samefile(json_path):
+            raise ValueError("Output must be a different file from the input CSV")
         with open(csv_path, 'r', encoding='utf-8') as csvfile:
             reader = csv.DictReader(csvfile)
             for row in reader:

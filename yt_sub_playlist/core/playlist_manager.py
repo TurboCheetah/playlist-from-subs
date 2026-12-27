@@ -95,7 +95,7 @@ class PlaylistManager:
         logger.info(f"Fetching videos published after {published_after}")
         videos = self.client.get_recent_uploads_from_subscriptions(
             published_after=published_after,
-            max_per_channel=5
+            max_per_channel=None
         )
 
         if not videos:
@@ -108,6 +108,10 @@ class PlaylistManager:
         if not filtered_videos:
             logger.info("No videos passed filters")
             return []
+
+        # Apply one limit across subscriptions, after filtering and before any writes.
+        filtered_videos.sort(key=lambda video: video["published_at"], reverse=True)
+        filtered_videos = filtered_videos[:self.config["max_videos"]]
 
         # Step 3: Add videos to playlist
         return self.add_videos_to_playlist(

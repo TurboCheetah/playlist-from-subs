@@ -18,7 +18,7 @@ from ..config.env_loader import VideoCache
 logger = logging.getLogger(__name__)
 
 
-def get_published_after_timestamp(lookback_hours: int) -> str:
+def get_published_after_timestamp(lookback_hours: int, config: Optional[Dict[str, Any]] = None) -> str:
     """
     Get RFC 3339 timestamp for videos published after lookback period.
     
@@ -28,6 +28,12 @@ def get_published_after_timestamp(lookback_hours: int) -> str:
     Returns:
         RFC 3339 formatted timestamp string for YouTube API
     """
+    mode = (config or {}).get("date_filter_mode", "lookback")
+    if mode == "date_range":
+        return config["date_filter_start"] + "T00:00:00Z"
+    if mode == "days":
+        start_day = datetime.utcnow().date() - timedelta(days=config["date_filter_days"])
+        return start_day.isoformat() + "T00:00:00Z"
     published_after = datetime.utcnow() - timedelta(hours=lookback_hours)
     return published_after.strftime('%Y-%m-%dT%H:%M:%SZ')
 
@@ -189,8 +195,8 @@ class VideoFilter:
             return False
 
         # Check channel filtering
-        if filter_mode == "allowlist" and allowlist:
-            if channel_id not in allowlist:
+        if filter_mode == "allowlist":
+            if not allowlist or channel_id not in allowlist:
                 logger.debug(f"Skipping channel not in allowlist {channel_title}: {title}")
                 self.stats["not_in_allowlist"] += 1
                 self.stats["not_whitelisted"] += 1  # Legacy stat
@@ -395,7 +401,7 @@ class VideoFilter:
         if self.stats['keyword_filtered_exclude'] > 0:
             logger.info(f"  Keyword filtered (exclude): {self.stats['keyword_filtered_exclude']}")
 
-        if filter_mode == "allowlist" and allowlist:
+        if filter_mode == "allowlist":
             logger.info(f"  Not in allowlist: {self.stats['not_in_allowlist']}")
         elif filter_mode == "blocklist" and blocklist:
             logger.info(f"  Blocked channels: {self.stats['in_blocklist']}")

@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
@@ -154,10 +155,14 @@ class YouTubeClient:
                 if cache_age < cache_ttl_hours * 3600:  # Convert hours to seconds
                     with open(cache_file, 'r', encoding='utf-8') as f:
                         cached_data = json.load(f)
-                        video_ids = set(cached_data.get('video_ids', []))
+                        ids = cached_data['video_ids']
+                        if (cached_data.get('playlist_id') != playlist_id or not isinstance(ids, list)
+                                or not all(isinstance(vid, str) and vid for vid in ids)):
+                            raise ValueError("Invalid playlist membership cache")
+                        video_ids = set(ids)
                         logger.info(f"Using cached playlist items ({len(video_ids)} videos, {cache_age/3600:.1f}h old)")
                         return video_ids
-            except (json.JSONDecodeError, OSError) as e:
+            except (ValueError, KeyError, TypeError, OSError) as e:
                 logger.warning(f"Failed to read playlist cache: {e}")
                 # Continue to fresh fetch
         
@@ -181,11 +186,13 @@ class YouTubeClient:
                 track_api_call("playlistItems.list")
                 
                 # Extract video IDs from this page
-                for item in response.get('items', []):
-                    content_details = item.get('contentDetails', {})
-                    video_id = content_details.get('videoId')
-                    if video_id:
-                        video_ids.add(video_id)
+                if not isinstance(response["items"], list):
+                    raise ValueError("Invalid playlist membership response")
+                for item in response['items']:
+                    video_id = item['contentDetails']['videoId']
+                    if not isinstance(video_id, str) or not video_id:
+                        raise ValueError("Missing playlist video ID")
+                    video_ids.add(video_id)
                 
                 # Check for more pages
                 next_page_token = response.get('nextPageToken')
@@ -194,8 +201,7 @@ class YouTubeClient:
                     
                 # Safety check to avoid infinite loops
                 if page_count > 100:  # Max 5000 videos
-                    logger.warning(f"Reached page limit fetching playlist items")
-                    break
+                    raise RuntimeError("Incomplete playlist membership at page limit")
             
             logger.info(f"Fetched {len(video_ids)} existing videos from playlist ({page_count} API pages)")
             
@@ -218,10 +224,7 @@ class YouTubeClient:
                 logger.warning("YouTube API quota exceeded while fetching playlist items.")
             else:
                 logger.error(f"Failed to fetch playlist items: {e}")
-            return set()  # Return empty set on error
-        except Exception as e:
-            logger.error(f"Unexpected error fetching playlist items: {e}")
-            return set()
+            raise
         
         return video_ids
 
@@ -299,7 +302,7 @@ class YouTubeClient:
             return []
 
     def get_recent_uploads_from_subscriptions(
-        self, published_after: str, max_per_channel: int = 5
+        self, published_after: str, max_per_channel: Optional[int] = 5
     ) -> List[Dict[str, Any]]:
         """
         Get recent uploads from all subscribed channels using optimized uploads playlist lookup.
@@ -312,7 +315,7 @@ class YouTubeClient:
 
         Args:
             published_after: RFC 3339 timestamp for filtering recent videos  
-            max_per_channel: Maximum videos to fetch per channel
+            max_per_channel: Maximum videos per channel, or None for the full date window
 
         Returns:
             List of video data dictionaries
@@ -321,7 +324,7 @@ class YouTubeClient:
 
         try:
             # Step 1: Get all subscribed channels
-            subscriptions = self._get_all_subscriptions()
+            subscriptions = self.get_all_subscriptions()
             
             if not subscriptions:
                 logger.info("No subscriptions found")
@@ -331,8 +334,8 @@ class YouTubeClient:
 
             # Step 2: Process each channel's uploads playlist
             for subscription in subscriptions:
-                channel_id = subscription["snippet"]["resourceId"]["channelId"]
-                channel_title = subscription["snippet"]["title"]
+                channel_id = subscription["channel_id"]
+                channel_title = subscription["channel_title"]
                 
                 # Get the uploads playlist ID for this channel
                 uploads_playlist_id = self._get_uploads_playlist_id(channel_id, channel_title)
@@ -355,15 +358,13 @@ class YouTubeClient:
                 logger.error("YouTube API quota exceeded while fetching subscription uploads.")
             else:
                 logger.error(f"YouTube API error fetching subscription uploads: {e}")
-            return []
-        except Exception as e:
-            logger.error(f"Unexpected error fetching subscription uploads: {e}")
-            return []
+            raise
 
-    def _get_all_subscriptions(self) -> List[Dict[str, Any]]:
+    def get_all_subscriptions(self) -> List[Dict[str, Any]]:
         """Get all user subscriptions with pagination support."""
         subscriptions = []
         next_page_token = None
+        seen_tokens = set()
         
         try:
             while True:
@@ -376,16 +377,24 @@ class YouTubeClient:
                 
                 response = request.execute()
                 track_api_call("subscriptions.list")
-                subscriptions.extend(response.get("items", []))
+                if not isinstance(response["items"], list):
+                    raise ValueError("Invalid subscription listing")
+                for item in response["items"]:
+                    snippet = item["snippet"]
+                    subscriptions.append({
+                        "channel_id": snippet["resourceId"]["channelId"],
+                        "channel_title": snippet["title"],
+                        "description": snippet.get("description", ""),
+                        "thumbnail": snippet.get("thumbnails", {}).get("default", {}).get("url", ""),
+                    })
                 
                 next_page_token = response.get("nextPageToken")
                 if not next_page_token:
                     break
                     
-                # Safety check
-                if len(subscriptions) > 1000:
-                    logger.warning("Reached subscription limit of 1000")
-                    break
+                if next_page_token in seen_tokens:
+                    raise RuntimeError("Repeated subscription page token")
+                seen_tokens.add(next_page_token)
             
             logger.debug(f"Retrieved {len(subscriptions)} subscriptions")
             return subscriptions
@@ -396,7 +405,7 @@ class YouTubeClient:
                 logger.error("YouTube API quota exceeded while fetching subscriptions.")
             else:
                 logger.error(f"YouTube API error fetching subscriptions: {e}")
-            return []
+            raise
 
     def _get_uploads_playlist_id(self, channel_id: str, channel_title: str) -> Optional[str]:
         """Get the uploads playlist ID for a specific channel."""
@@ -430,7 +439,7 @@ class YouTubeClient:
             return None
 
     def _get_recent_videos_from_uploads_playlist(
-        self, uploads_playlist_id: str, channel_title: str, max_results: int, published_after: str
+        self, uploads_playlist_id: str, channel_title: str, max_results: Optional[int], published_after: str
     ) -> List[Dict[str, Any]]:
         """Get recent videos from a channel's uploads playlist."""
         videos = []
@@ -438,7 +447,7 @@ class YouTubeClient:
         try:
             # Get recent playlist items (uploads are ordered by upload time)
             playlist_items = self._get_playlist_items(
-                uploads_playlist_id, channel_title, max_results
+                uploads_playlist_id, channel_title, max_results, published_after
             )
 
             if not playlist_items:
@@ -449,19 +458,10 @@ class YouTubeClient:
             video_ids = [item["contentDetails"]["videoId"] for item in playlist_items]
             video_details = self._get_videos_details(video_ids)
 
-            # Step 4: Filter by published date and combine with video details
-            from datetime import datetime
-            published_after_dt = datetime.fromisoformat(published_after.replace('Z', '+00:00'))
-
+            # Step 4: Combine matching uploads with video details
             for item in playlist_items:
                 video_id = item["contentDetails"]["videoId"]
                 snippet = item["snippet"]
-                
-                # Filter by publish date (playlist items are ordered by upload date, 
-                # but we need to check the actual publish date)
-                published_at = datetime.fromisoformat(snippet["publishedAt"].replace('Z', '+00:00'))
-                if published_at <= published_after_dt:
-                    continue  # Skip older videos
                 
                 # Get video details if available
                 if video_id not in video_details:
@@ -473,9 +473,10 @@ class YouTubeClient:
                 video_data = {
                     "video_id": video_id,
                     "title": snippet["title"],
+                    "description": snippet.get("description", ""),
                     "channel_id": snippet["channelId"],
                     "channel_title": channel_title,
-                    "published_at": snippet["publishedAt"],
+                    "published_at": item["contentDetails"].get("videoPublishedAt") or snippet["publishedAt"],
                     "duration_seconds": parse_duration_to_seconds(details["duration"]),
                     "live_broadcast": details["liveBroadcastContent"]
                 }
@@ -491,20 +492,35 @@ class YouTubeClient:
             return []
 
     def _get_playlist_items(
-        self, uploads_playlist_id: str, channel_title: str, max_results: int
+        self, uploads_playlist_id: str, channel_title: str, max_results: Optional[int],
+        published_after: str
     ) -> List[Dict[str, Any]]:
-        """Get playlist items with error handling."""
+        """Page through newest-first uploads until the requested date window ends."""
+        cutoff = datetime.fromisoformat(published_after)
+        uploads = []
+        page_token = None
+        seen_tokens = set()
         try:
-            request = self.service.playlistItems().list(
-                part="snippet,contentDetails",
-                playlistId=uploads_playlist_id,
-                maxResults=min(max_results, 50)  # API limit is 50
-            )
-            
-            response = request.execute()
-            track_api_call("playlistItems.list")
-            return response.get("items", [])
-            
+            while max_results is None or len(uploads) < max_results:
+                response = self.service.playlistItems().list(
+                    part="snippet,contentDetails",
+                    playlistId=uploads_playlist_id,
+                    maxResults=50 if max_results is None else min(50, max_results - len(uploads)),
+                    pageToken=page_token,
+                ).execute()
+                track_api_call("playlistItems.list")
+                items = response["items"]
+                for item in items:
+                    published = item["contentDetails"].get("videoPublishedAt") or item["snippet"]["publishedAt"]
+                    if datetime.fromisoformat(published) >= cutoff:
+                        uploads.append(item)
+                page_token = response.get("nextPageToken")
+                if not page_token or not items or datetime.fromisoformat(items[-1]["snippet"]["publishedAt"]) < cutoff:
+                    break
+                if page_token in seen_tokens:
+                    raise RuntimeError("Repeated upload page token")
+                seen_tokens.add(page_token)
+            return uploads
         except HttpError as e:
             if e.resp.status == 403 and "quotaExceeded" in str(e):
                 self.quota_exceeded = True

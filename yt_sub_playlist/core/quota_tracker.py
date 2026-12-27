@@ -65,15 +65,6 @@ class QuotaTracker:
         Returns:
             Dictionary with usage statistics
         """
-        if not self.api_calls:
-            return {
-                'total_quota_used': 0,
-                'total_calls': 0,
-                'methods_used': {},
-                'quota_remaining': self.daily_quota_limit,
-                'usage_percentage': 0.0
-            }
-        
         total_quota_used = sum(call['total_cost'] for call in self.api_calls)
         total_calls = sum(call['calls'] for call in self.api_calls)
         

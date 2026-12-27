@@ -388,8 +388,4 @@ function escapeHtml(text) {
     return div.innerHTML;
 }
 
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', init);
-} else {
-    init();
-}
+document.addEventListener('DOMContentLoaded', init);

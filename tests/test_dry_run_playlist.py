@@ -14,7 +14,7 @@ These tests pin the fixed behaviour:
 - non-dry-run + no playlist_id → insert path still runs (unchanged)
 """
 import unittest
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 from yt_sub_playlist.core.playlist_manager import PlaylistManager
 
@@ -23,10 +23,6 @@ class DryRunPlaylistTests(unittest.TestCase):
     def _make_manager(self):
         manager = PlaylistManager.__new__(PlaylistManager)
         manager.client = MagicMock()
-        manager.cache = MagicMock()
-        manager.filter = MagicMock()
-        manager.data_dir = "yt_sub_playlist/data"
-        manager.config = {}
         return manager
 
     def test_dry_run_without_playlist_id_never_calls_client(self):

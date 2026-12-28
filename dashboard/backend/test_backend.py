@@ -5,9 +5,7 @@ Run this to test the backend before opening the dashboard.
 """
 
 import subprocess
-import time
 import sys
-from pathlib import Path
 
 def test_backend():
     """Test if the backend is responding correctly."""
